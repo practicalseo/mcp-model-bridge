@@ -1,0 +1,45 @@
+{
+  "name": "mcp-model-bridge",
+  "version": "0.9.0-rc.2",
+  "private": true,
+  "description": "A self-hosted MCP bridge on Cloudflare Workers: Claude clients get ask_chatgpt, ChatGPT gets ask_claude.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "deploy": "node scripts/deploy.mjs",
+    "set-key": "node scripts/set-key.mjs",
+    "connect": "node scripts/connect.mjs",
+    "check": "node scripts/check.mjs --deployed",
+    "rotate": "node scripts/rotate.mjs",
+    "live-test": "node scripts/live-test.mjs",
+    "measure": "node scripts/measure.mjs",
+    "watch": "node scripts/watch.mjs",
+    "dev": "wrangler dev --log-level warn",
+    "dev:secret": "node scripts/dev-secret.mjs",
+    "check:local": "node scripts/check.mjs",
+    "bench": "node scripts/bench.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "scan": "node scripts/scan-secrets.mjs",
+    "size": "wrangler deploy --dry-run --outdir .wrangler/dry-run",
+    "scan:selftest": "node scripts/scan-secrets.mjs --selftest",
+    "package": "node scripts/package.mjs",
+    "verify-package": "node scripts/verify-package.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261123.1",
+    "@modelcontextprotocol/client": "2.4.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.1",
+    "wrangler": "4.166.0"
+  },
+  "author": "Žarko Živković"
+}

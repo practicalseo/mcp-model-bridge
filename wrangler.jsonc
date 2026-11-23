@@ -1,0 +1,35 @@
+{
+  // MCP bridge Worker. No storage bindings: no KV, D1, Durable Objects or Queues.
+  "name": "mcp-model-bridge",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Request URLs carry path secrets, so Cloudflare's stored logs stay off.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false }
+  },
+  // Non-secret settings for the model tools. Secrets (credentials, OPENAI_API_KEY,
+  // ANTHROPIC_API_KEY) are never stored here; they are set with `wrangler secret`.
+  "vars": {
+    // Models callers may use. The first is the default.
+    "OPENAI_ALLOWED_MODELS": "gpt-6.2-sol",
+    // Cap on output tokens per call. The code enforces a ceiling of 4096 regardless.
+    "OPENAI_MAX_OUTPUT_TOKENS": "1024",
+    "OPENAI_TIMEOUT_MS": "60000",
+    "ANTHROPIC_ALLOWED_MODELS": "claude-sonnet-5-5",
+    "ANTHROPIC_MAX_OUTPUT_TOKENS": "1024",
+    "ANTHROPIC_TIMEOUT_MS": "60000"
+  },
+  // Brakes on model calls: 5 per minute per audience, counted per Cloudflare
+  // location. Not a spending cap. Delete this block to switch them off.
+  "ratelimits": [
+    { "name": "CLAUDE_RATE_LIMITER", "namespace_id": "2001", "simple": { "limit": 5, "period": 60 } },
+    { "name": "CHATGPT_RATE_LIMITER", "namespace_id": "2002", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "dev": {
+    "ip": "127.0.0.1",
+    "port": 8790
+  }
+}

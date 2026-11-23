@@ -1,0 +1,10 @@
+# Local development credentials for `npm run dev`.
+# Do not type these by hand: run `npm run dev:secret`, which writes .dev.vars with
+# different random values and does not print them.
+CLAUDE_PATH_SECRET=
+CLAUDE_BEARER_TOKEN=
+CHATGPT_PATH_SECRET=
+
+# Leave OPENAI_API_KEY and ANTHROPIC_API_KEY out of .dev.vars. Without them the
+# model tools answer "not configured" and cannot make a billable call while you
+# develop. On a deployed Worker, set them with `npm run set-key`.

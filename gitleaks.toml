@@ -1,0 +1,10 @@
+# The test suite uses obviously fake API keys and credentials as fixtures.
+title = "mcp-model-bridge"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Test fixtures: fake keys that contain FAKE or OTHERKEY"
+paths = ['''^test/''']
+regexes = ['''sk-(ant-)?test-(FAKE|OTHER)KEY[A-Za-z0-9]+''']

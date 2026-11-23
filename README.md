@@ -1,0 +1,220 @@
+# mcp-model-bridge
+
+A small, self-hosted bridge that lets two AI assistants ask each other questions.
+It runs on your own Cloudflare account as a single Worker and speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) (MCP) over Streamable HTTP.
+
+- **Claude** (Claude Code, claude.ai) gets a tool called `ask_chatgpt`.
+- **ChatGPT** gets a tool called `ask_claude`.
+
+Each tool sends one prompt to the other vendor's API and returns the answer.
+
+> **Unofficial project.** This is an independent open-source project. It is not affiliated
+> with, endorsed by or supported by OpenAI, Anthropic or Cloudflare. "ChatGPT" and "Claude"
+> are trademarks of their respective owners and are used here only to describe what the
+> tools connect to. You use each provider's API under that provider's own terms.
+
+## Cost warning
+
+The bridge is free to run on Cloudflare's free Workers plan, but **every `ask_chatgpt` and
+`ask_claude` call is billed to your own OpenAI or Anthropic API account.** API usage is
+separate from a ChatGPT or Claude subscription.
+
+The bridge limits each call and slows runaway use, but it has **no overall spending cap**.
+Before connecting an assistant, set a spend limit on each API key with your provider. That
+limit is your real protection.
+
+## What it does and does not do
+
+| It does | It does not |
+| --- | --- |
+| Send one prompt to the other model and return the text | Reach an existing ChatGPT or Claude conversation |
+| Cap output tokens and prompt size on every call | Let the called model use tools or browse |
+| Keep the two directions separate, with separate credentials | Remember anything between calls |
+| Run without any server of your own | Cap your total spending |
+
+## Requirements
+
+- A Cloudflare account (the free plan is enough).
+- [Node.js](https://nodejs.org) 20 or newer.
+- An OpenAI API key, an Anthropic API key, or both. Each key switches on one direction.
+- To connect ChatGPT or claude.ai: a plan that allows custom MCP servers or connectors.
+
+## Quick start
+
+Run these in a terminal, in the project folder. On Windows, use Command Prompt; if PowerShell
+refuses to run `npm`, type `npm.cmd` instead.
+
+```
+npm install
+npx wrangler login
+npm run setup
+```
+
+There is no one-click installer: setup takes a few commands in a terminal.
+`npm run setup` is a guided script. It:
+
+1. Shows the cost warning and asks you to confirm.
+2. Generates a separate random credential for each assistant.
+3. Deploys the Worker and waits until it is live.
+4. Asks for your OpenAI and Anthropic API keys at a hidden prompt (you can skip either).
+5. Runs a free connection check.
+
+You never edit a source file, and no credential or authenticated URL is printed.
+
+### Where to get API keys
+
+| Key | Where | Switches on |
+| --- | --- | --- |
+| OpenAI | https://platform.openai.com/api-keys | `ask_chatgpt` for Claude |
+| Anthropic | https://console.anthropic.com/settings/keys | `ask_claude` for ChatGPT |
+
+Create a key just for the bridge, and set a spend limit on it. Add or replace a key later
+with `npm run set-key -- openai` or `npm run set-key -- anthropic`.
+
+## Connect your assistants
+
+### Claude Code
+
+```
+npm run connect -- claude-code
+```
+
+This registers the bridge with a token sent in a header, so the credential is not part of
+the URL. Start a new Claude Code session and type `/mcp` to see `model-bridge`.
+
+### claude.ai
+
+```
+npm run connect -- claude-ai
+```
+
+The connector URL is now on your clipboard. In claude.ai, open **Customize → Connectors →
++ → Add custom connector** and paste it as the URL.
+
+### ChatGPT
+
+```
+npm run connect -- chatgpt
+```
+
+The connector URL is now on your clipboard. In ChatGPT on the web, open **Plugins → + →
+Add custom MCP server**, paste it as the server URL and choose **No authentication**.
+ChatGPT will usually ask you to confirm each `ask_claude` call, because the tool is honestly
+marked as not read-only.
+
+Menu names in these products change. If a path above is out of date, look for "custom
+connector" or "custom MCP server" in that product's settings.
+
+## Test the connection
+
+```
+npm run check
+```
+
+This checks every endpoint and never calls a model, so it is free. In an assistant, ask it
+to use the `ping` tool; it should answer "pong".
+
+To prove a full round trip with one tiny billable call (16 output tokens):
+
+```
+npm run live-test -- openai --one-paid-call
+npm run live-test -- anthropic --one-paid-call
+```
+
+## How it works
+
+```
+Claude Code ──(Bearer token)──┐
+claude.ai ───(secret in URL)──┤──▶ /claude/mcp   ── ask_chatgpt ──▶ OpenAI Responses API
+                              │
+ChatGPT ─────(secret in URL)──┴──▶ /chatgpt/mcp  ── ask_claude ───▶ Anthropic Messages API
+
+                      one stateless Cloudflare Worker
+```
+
+| Endpoint | For | Tools | Credential |
+| --- | --- | --- | --- |
+| `/claude/mcp` | Claude Code, claude.ai | `ask_chatgpt`, `ping` | `CLAUDE_BEARER_TOKEN` (header) or `CLAUDE_PATH_SECRET` (path) |
+| `/chatgpt/mcp` | ChatGPT | `ask_claude`, `ping` | `CHATGPT_PATH_SECRET` (path) |
+
+- Each assistant is only offered the tool that reaches the *other* model.
+- Each credential works on its own endpoint only. If any two share a value, every endpoint
+  switches off.
+- The Worker is stateless: no database, no key-value store, no queue. It stores no prompt,
+  no answer and no log line.
+- Each model call is one independent message to a fixed URL, with no tools attached and no
+  retries.
+
+## The model tools
+
+Both tools take the same inputs.
+
+| Input | Rule |
+| --- | --- |
+| `prompt` (required) | 1 to 32,000 characters |
+| `system` | Up to 4,000 characters |
+| `model` | Must be in your allowlist; the first entry is the default |
+| `max_output_tokens` | 16 to 4,096; can lower your cap, never raise it |
+
+## Configuration
+
+Settings live in `wrangler.jsonc` under `vars`. After changing one, run `npm run deploy`.
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `OPENAI_ALLOWED_MODELS` | one current model | Comma-separated model IDs for `ask_chatgpt`; the first is the default |
+| `ANTHROPIC_ALLOWED_MODELS` | one current model | The same for `ask_claude` |
+| `OPENAI_MAX_OUTPUT_TOKENS`, `ANTHROPIC_MAX_OUTPUT_TOKENS` | 1024 | Cap on output tokens per call; the code enforces a ceiling of 4,096 |
+| `OPENAI_TIMEOUT_MS`, `ANTHROPIC_TIMEOUT_MS` | 60000 | How long to wait for the provider |
+| `OPENAI_STORE` | not set | Set to `"true"` to let OpenAI store responses; off by default |
+| `ALLOWED_ORIGINS` | not set | Browser origins allowed to call the bridge; leave unset unless you need it |
+
+Model IDs change over time. If a call fails with "model not found", update the allowlist.
+
+## Limits and known limitations
+
+- **No spending cap.** See the cost warning.
+- **Rate limit:** about 5 model calls a minute for each assistant. Cloudflare counts this per
+  location and approximately, so it is a brake, not a guarantee.
+- **Secrets in URLs:** ChatGPT and claude.ai can only authenticate with a secret in the URL.
+  Both show that URL in their settings. Treat the URL like a password. See
+  [SECURITY.md](SECURITY.md).
+- **Free-plan CPU limit:** Cloudflare's free plan allows 10 ms of CPU per request. Typical
+  requests use about 2 ms; occasional peaks above 10 ms have been seen without failures.
+- **Answers are not filtered.** The bridge removes API keys from error messages, but a
+  model's answer is passed on as it is.
+- **Retention:** OpenAI requests are sent with `store: false`. Anthropic's API has no
+  per-request storage setting; retention follows your Anthropic account's policy.
+- **Cloudflare logs:** stored request logs are switched off in the configuration, because
+  request URLs contain secrets.
+
+## Maintenance
+
+| Task | Command |
+| --- | --- |
+| Deploy an update or a configuration change | `npm run deploy` |
+| Replace all bridge credentials | `npm run rotate`, then reconnect each assistant |
+| Replace an API key | `npm run set-key -- openai` (or `anthropic`) |
+| Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) |
+| Remove the bridge completely | `npx wrangler delete`, then delete the `.bridge` folder |
+| See CPU time per request | `npm run measure` or `npm run watch` |
+
+## Development
+
+```
+npm run dev:secret     # local credentials in .dev.vars (not printed)
+npm run dev            # local Worker on http://127.0.0.1:8790
+npm run check:local    # connection check against the local Worker
+npm test               # unit and protocol tests; model APIs are always mocked
+npm run typecheck
+npm run scan           # look for secrets and personal details before committing
+npm run package        # build a verified release archive
+```
+
+No test or local command can reach a model API unless you add an API key to `.dev.vars`
+yourself. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

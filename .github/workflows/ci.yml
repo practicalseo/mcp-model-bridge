@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Type check, tests and local runtime
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit and protocol tests (model APIs are mocked)
+        run: npm test
+      - name: Connection check in the local Workers runtime
+        run: |
+          npm run dev:secret
+          npm run dev > wrangler.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:8790/ > /dev/null && break
+            sleep 1
+          done
+          npm run check:local
+      - name: Remove local development credentials before scanning
+        run: rm -f .dev.vars wrangler.log
+
+  secret-scan:
+    # Generic rules only. CI has no owner-specific term list by design: that list
+    # is private and never committed. Maintainers run `npm run scan` locally too.
+    name: Secret scan (project rules)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Scanner self-test (credentials are generated at run time, never committed)
+        run: npm run scan:selftest
+      - name: Scan the repository
+        run: npm run scan
+      - name: Build and verify the release archive
+        run: npm run package
+
+  gitleaks:
+    name: Secret scan (gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # No GITLEAKS_LICENSE is needed for a repository owned by a personal account.
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: gitleaks.toml
+
+  gitleaks-selftest:
+    # Proves that gitleaks, with this repository's configuration, fails on a real-looking
+    # credential. The credential is generated in the job and never committed.
+    name: Gitleaks detects a planted credential
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A clean folder passes
+        run: |
+          mkdir -p selftest/clean
+          echo "const answer = 42;" > selftest/clean/file.js
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            dir /repo/selftest/clean --config /repo/gitleaks.toml --no-banner --redact
+      - name: A planted credential fails
+        run: |
+          mkdir -p selftest/planted
+          token="ghp_$(head -c 400 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
+          echo "github_token = \"$token\"" > selftest/planted/config.txt
+          set +e
+          docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest \
+            dir /repo/selftest/planted --config /repo/gitleaks.toml --no-banner --redact
+          code=$?
+          set -e
+          rm -rf selftest
+          if [ "$code" -eq 0 ]; then
+            echo "gitleaks did not detect the planted credential"
+            exit 1
+          fi
+          echo "gitleaks exited with code $code on the planted credential, as expected"

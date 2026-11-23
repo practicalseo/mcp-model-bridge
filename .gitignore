@@ -1,0 +1,17 @@
+# Dependencies and build output
+node_modules/
+.wrangler/
+dist/
+
+# Local credentials and deployment state. Never commit these.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.env
+.env.*
+.bridge/
+
+# Private terms for the secret scanner (your own hostnames, account names)
+.scan-denylist.local
+
+*.log
