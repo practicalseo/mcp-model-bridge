@@ -130,7 +130,9 @@ export function prompt(question, { hidden = false } = {}) {
         }
         if (ch === "\u0003") { process.stdout.write("\nCancelled.\n"); process.exit(1); } // Ctrl+C
         if (ch === "\u0008" || ch === "\u007f") value = value.slice(0, -1);
-        else value += ch;
+        // Other control characters are never part of an answer. Some Windows consoles
+        // send one for Ctrl+V instead of pasting, which would silently corrupt a key.
+        else if (ch >= " ") value += ch;
       }
     };
     stdin.on("data", onData);

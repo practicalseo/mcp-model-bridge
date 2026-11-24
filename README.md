@@ -55,6 +55,8 @@ There is no one-click installer: setup takes a few commands in a terminal.
 `npm run setup` is a guided script. It:
 
 1. Shows the cost warning and asks you to confirm.
+   If your account already has a Worker named `mcp-model-bridge` that this folder did not
+   create, setup stops and asks before replacing it.
 2. Generates a separate random credential for each assistant.
 3. Deploys the Worker and waits until it is live.
 4. Asks for your OpenAI and Anthropic API keys at a hidden prompt (you can skip either).
@@ -176,7 +178,10 @@ Model IDs change over time. If a call fails with "model not found", update the a
 
 - **No spending cap.** See the cost warning.
 - **Rate limit:** about 5 model calls a minute for each assistant. Cloudflare counts this per
-  location and approximately, so it is a brake, not a guarantee.
+  location and approximately, so it is a brake, not a guarantee. The counters belong to
+  rate-limit namespaces `2001` and `2002`, which are shared across your whole Cloudflare
+  account: another Worker of yours using the same numbers would share the limit. Change
+  the `namespace_id` values in `wrangler.jsonc` if that applies to you.
 - **Secrets in URLs:** ChatGPT and claude.ai can only authenticate with a secret in the URL.
   Both show that URL in their settings. Treat the URL like a password. See
   [SECURITY.md](SECURITY.md).

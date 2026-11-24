@@ -1,12 +1,52 @@
 // The deployment steps shared by `setup`, `deploy` and `rotate`.
 import fs from "node:fs";
-import { CREDENTIALS_FILE, CREDENTIAL_NAMES, PROVIDERS, STATE_DIR, URL_FILE, fail, newCredential, prompt, readCredentials, redact, run, runLive, sleep, writeCredentials } from "./lib.mjs";
+import { CREDENTIALS_FILE, CREDENTIAL_NAMES, PROVIDERS, STATE_DIR, URL_FILE, confirm, fail, newCredential, prompt, readCredentials, redact, run, runLive, sleep, writeCredentials } from "./lib.mjs";
 
 /** Stops with instructions unless Wrangler is logged in to a Cloudflare account. */
 export function requireLogin() {
   const who = run("npx wrangler whoami");
   if (who.status !== 0 || /not authenticated/i.test(who.output)) {
     fail("You are not logged in to Cloudflare. Run `npx wrangler login`, approve it in the browser, then run this again.");
+  }
+}
+
+/** The Worker name that `wrangler deploy` will use, read from wrangler.jsonc. */
+export function workerName() {
+  const match = /^\s*"name"\s*:\s*"([^"]+)"/m.exec(fs.readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"));
+  if (!match) fail("Could not read the Worker name from wrangler.jsonc.");
+  return match[1];
+}
+
+/**
+ * Deploying replaces whatever Worker already has this name. Reports whether one
+ * exists in the logged-in account: "yes", "no", or "unknown" if Cloudflare's
+ * answer could not be understood.
+ */
+export function existingWorker(name) {
+  const result = run(`npx wrangler deployments list --name ${name}`);
+  if (result.status === 0) return "yes";
+  if (/\b10007\b|does not exist|not found/i.test(result.output)) return "no";
+  return "unknown";
+}
+
+/**
+ * First-time setup must not silently replace a Worker this folder did not create.
+ * Returns normally when it is safe to deploy; otherwise asks, or stops.
+ */
+export async function guardAgainstOverwrite({ assumeYes = false, replace = false } = {}) {
+  if (fs.existsSync(URL_FILE)) return; // this folder deployed it before
+  const name = workerName();
+  const state = existingWorker(name);
+  if (state === "no") return;
+  const problem = state === "yes"
+    ? `Your Cloudflare account already has a Worker named "${name}" that this folder did not create.\nDeploying would replace its code and its bridge credentials.`
+    : `Could not check whether your Cloudflare account already has a Worker named "${name}".\nIf it does, deploying would replace its code and its bridge credentials.`;
+  console.log(`\n${problem}`);
+  if (replace) return console.log("Continuing because --replace was given.");
+  if (assumeYes) fail("Stopped. Run setup again with --replace if you mean to replace it, or change \"name\" in wrangler.jsonc.");
+  if (!(await confirm(state === "yes" ? "Replace that Worker?" : "Deploy anyway?"))) {
+    console.log("Nothing was changed. To install alongside it, change \"name\" in wrangler.jsonc and run setup again.");
+    process.exit(0);
   }
 }
 

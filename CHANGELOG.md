@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Setup now asks before replacing an existing Worker of the same name that this folder did
+  not create (`--replace` to confirm without a prompt).
+- The hidden key prompt ignores stray control characters, so a mis-paste cannot store a
+  corrupted key.
+- CI scans the entire git history with gitleaks and runs the checks on Windows as well.
+
 ## 0.9.0-rc.2 (release candidate)
 
 - Removed the diagnostic `/mcp` endpoint and its two credentials. Only `/claude/mcp` and
