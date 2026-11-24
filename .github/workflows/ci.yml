@@ -11,8 +11,12 @@ permissions:
 
 jobs:
   checks:
-    name: Type check, tests and local runtime
-    runs-on: ubuntu-latest
+    name: Type check, tests and local runtime (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -25,6 +29,7 @@ jobs:
       - name: Unit and protocol tests (model APIs are mocked)
         run: npm test
       - name: Connection check in the local Workers runtime
+        shell: bash
         run: |
           npm run dev:secret
           npm run dev > wrangler.log 2>&1 &
@@ -34,6 +39,7 @@ jobs:
           done
           npm run check:local
       - name: Remove local development credentials before scanning
+        shell: bash
         run: rm -f .dev.vars wrangler.log
 
   secret-scan:
