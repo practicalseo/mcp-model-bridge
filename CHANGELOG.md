@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Setup now asks before replacing an existing Worker of the same name that this folder did
+  not create.
+- Each deploy records which Cloudflare account and Worker it went to. `setup`, `deploy`,
+  `rotate` and `set-key` stop if the login has changed to another account or the record is
+  missing, damaged or for another Worker. `--replace` starts a new installation; replacing
+  an existing Worker still needs a yes at the prompt, or `--yes --replace` together.
+- Rate-limit namespaces changed from `2001`/`2002` to `73041801`/`73041802` to avoid
+  sharing counters with other Workers in the same account.
+- The hidden key prompt ignores stray control characters, so a mis-paste cannot store a
+  corrupted key.
+- CI scans the entire git history with gitleaks and runs the checks on Windows as well.
+
 ## 0.9.0-rc.2 (release candidate)
 
 - Removed the diagnostic `/mcp` endpoint and its two credentials. Only `/claude/mcp` and

@@ -55,10 +55,16 @@ There is no one-click installer: setup takes a few commands in a terminal.
 `npm run setup` is a guided script. It:
 
 1. Shows the cost warning and asks you to confirm.
+   If your account already has a Worker named `mcp-model-bridge` that this folder did not
+   create, setup stops and asks before replacing it.
 2. Generates a separate random credential for each assistant.
-3. Deploys the Worker and waits until it is live.
-4. Asks for your OpenAI and Anthropic API keys at a hidden prompt (you can skip either).
-5. Runs a free connection check.
+3. Remembers which Cloudflare account and Worker it deployed to (as a one-way fingerprint,
+   not the account ID). Later runs of `setup`, `deploy`, `rotate` and `set-key` refuse to
+   act if you are logged in to a different account, or if that record is missing or does
+   not match, so a deploy can never quietly land on someone else's Worker.
+4. Deploys the Worker and waits until it is live.
+5. Asks for your OpenAI and Anthropic API keys at a hidden prompt (you can skip either).
+6. Runs a free connection check.
 
 You never edit a source file, and no credential or authenticated URL is printed.
 
@@ -176,7 +182,11 @@ Model IDs change over time. If a call fails with "model not found", update the a
 
 - **No spending cap.** See the cost warning.
 - **Rate limit:** about 5 model calls a minute for each assistant. Cloudflare counts this per
-  location and approximately, so it is a brake, not a guarantee.
+  location and approximately, so it is a brake, not a guarantee. The counters belong to
+  rate-limit namespaces `73041801` and `73041802`. Cloudflare shares a namespace across
+  your whole account, so another Worker of yours using the same numbers would share the
+  limit; the numbers are deliberately unusual to make that unlikely. Change the
+  `namespace_id` values in `wrangler.jsonc` if it applies to you.
 - **Secrets in URLs:** ChatGPT and claude.ai can only authenticate with a secret in the URL.
   Both show that URL in their settings. Treat the URL like a password. See
   [SECURITY.md](SECURITY.md).

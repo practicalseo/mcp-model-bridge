@@ -1,9 +1,11 @@
 // Guided first-time setup: deploys the bridge to your Cloudflare account and
 // configures it. You never edit a source file, and no credential is printed.
 //   npm run setup
-//   npm run setup -- --yes     skip the confirmation question
+//   npm run setup -- --yes       skip the confirmation question
+//   npm run setup -- --replace   install afresh in the current account (still asks before replacing a Worker;
+//                                add --yes to skip that question)
 import { PROVIDERS, confirm, run } from "./lib.mjs";
-import { deployCode, ensureCredentials, requireLogin, setProviderKey, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
+import { deployCode, ensureCredentials, guardAgainstOverwrite, requireLogin, setProviderKey, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
 
 console.log(`
 This sets up the bridge on your own Cloudflare account (the free Workers plan is enough).
@@ -16,14 +18,16 @@ This sets up the bridge on your own Cloudflare account (the free Workers plan is
   key with your provider before you connect any assistant.
 `);
 
-requireLogin();
-if (!process.argv.includes("--yes") && !(await confirm("Deploy the bridge to your Cloudflare account now?"))) {
+const accounts = requireLogin();
+const assumeYes = process.argv.includes("--yes");
+const accountId = await guardAgainstOverwrite(accounts, { assumeYes, replace: process.argv.includes("--replace") });
+if (!assumeYes && !(await confirm("Deploy the bridge to your Cloudflare account now?"))) {
   console.log("Nothing was changed.");
   process.exit(0);
 }
 
 const creds = ensureCredentials();
-const base = await deployCode();
+const base = await deployCode(accountId);
 uploadCredentials(creds);
 await waitUntilLive(base, creds);
 console.log(`\nThe bridge is live at ${base}`);
