@@ -2,11 +2,11 @@
 // existing bridge credentials and API keys.
 //   npm run deploy
 import { loadTarget } from "./lib.mjs";
-import { deployCode, requireLogin, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
+import { deployCode, requireLogin, requireOwnedDeployment, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
 
-requireLogin();
+const accountId = requireOwnedDeployment(requireLogin());
 const { creds } = loadTarget(true);
-const base = await deployCode();
+const base = await deployCode(accountId);
 uploadCredentials(creds);
 await waitUntilLive(base, creds);
 console.log(`\nDeployed and live: ${base}\nRun \`npm run check\` to verify.`);

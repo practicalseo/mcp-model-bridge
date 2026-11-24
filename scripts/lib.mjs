@@ -11,6 +11,8 @@ export const DEV_VARS = path.join(ROOT, ".dev.vars");
 export const STATE_DIR = path.join(ROOT, ".bridge");
 export const CREDENTIALS_FILE = path.join(STATE_DIR, "credentials.json");
 export const URL_FILE = path.join(STATE_DIR, "url");
+/** Which Cloudflare account and Worker this folder last deployed to (no account ID is stored). */
+export const RECORD_FILE = path.join(STATE_DIR, "deployment.json");
 export const LOCAL_BASE = `http://127.0.0.1:${Number(process.env.BRIDGE_PORT || 8790)}`;
 export const IS_WINDOWS = process.platform === "win32";
 

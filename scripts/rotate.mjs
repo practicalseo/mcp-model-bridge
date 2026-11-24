@@ -3,9 +3,9 @@
 // has to be connected again afterwards. Model API keys are not touched.
 //   npm run rotate
 import { confirm, loadTarget } from "./lib.mjs";
-import { ensureCredentials, requireLogin, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
+import { ensureCredentials, requireLogin, requireOwnedDeployment, uploadCredentials, waitUntilLive } from "./deploy-lib.mjs";
 
-requireLogin();
+requireOwnedDeployment(requireLogin());
 const { base } = loadTarget(true);
 console.log("This replaces all bridge credentials. Every connected assistant will stop working until you reconnect it.");
 if (!process.argv.includes("--yes") && !(await confirm("Rotate now?"))) {
