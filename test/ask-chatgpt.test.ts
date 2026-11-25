@@ -83,9 +83,22 @@ beforeEach(() => {
   consoleSpies = (["log", "info", "warn", "error", "debug"] as const).map((m) => vi.spyOn(console, m).mockImplementation(() => {}));
 });
 
+/** Every line the Worker wrote to the log during the test. */
+function logLines(): string[] {
+  return consoleSpies.flatMap((spy) => spy.mock.calls.map((args: unknown[]) => args.map(String).join(" ")));
+}
+
 afterEach(() => {
-  // Nothing in the Worker may write to the log, whatever the test did.
-  for (const spy of consoleSpies) expect(spy).not.toHaveBeenCalled();
+  // The Worker may write exactly one kind of line, whatever the test did: the
+  // content-free report that an upstream model call was made.
+  for (const line of logLines()) {
+    const report = JSON.parse(line);
+    expect(Object.keys(report).sort()).toEqual(["bridge", "outcome", "tool", "upstream_ms"]);
+    expect(report.bridge).toBe("model-call");
+    expect(["ask_chatgpt", "ask_claude"]).toContain(report.tool);
+    expect(["ok", "failed"]).toContain(report.outcome);
+    expect(Number.isInteger(report.upstream_ms)).toBe(true);
+  }
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -484,5 +497,42 @@ describe("rate limiting of model calls", () => {
   it("reports the upstream time in the tool output", async () => {
     const { text } = await ask({ prompt: "hi" });
     expect(text).toMatch(/upstream time: \d+ ms/);
+  });
+});
+
+describe("ask_chatgpt: the model-call report in the live log stream", () => {
+  it("writes one line for one upstream call, naming only the tool, the outcome and the duration", async () => {
+    await ask({ prompt: "A PROMPT THAT MUST NOT BE LOGGED", system: "A SYSTEM TEXT THAT MUST NOT BE LOGGED" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const lines = logLines();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toEqual({ bridge: "model-call", tool: "ask_chatgpt", outcome: "ok", upstream_ms: expect.any(Number) });
+  });
+
+  it("carries no prompt, answer, model name, token count, key or credential", async () => {
+    fetchMock.mockImplementation(async () => openaiOk("AN ANSWER THAT MUST NOT BE LOGGED"));
+    await ask({ prompt: "A PROMPT THAT MUST NOT BE LOGGED" });
+    const line = logLines().join("\n");
+    for (const forbidden of ["MUST NOT BE LOGGED", "model-default", "tokens", ...ALL_SECRETS]) expect(line).not.toContain(forbidden);
+  });
+
+  it("reports a failed upstream call as failed, without the provider's message", async () => {
+    fetchMock.mockImplementation(async () => openaiError(500, "PROVIDER MESSAGE THAT MUST NOT BE LOGGED"));
+    const { isError } = await ask({ prompt: "hi" });
+    expect(isError).toBe(true);
+    const lines = logLines();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!).outcome).toBe("failed");
+    expect(lines[0]).not.toContain("MUST NOT BE LOGGED");
+  });
+
+  it("writes nothing when no upstream call is made", async () => {
+    await ask({ prompt: "hi" }, env({ OPENAI_API_KEY: undefined }));
+    await ask({ prompt: "hi", model: "not-an-allowed-model" });
+    await ask({ prompt: "" });
+    await rpc("/claude/mcp", toolsList, env(), { authorization: `Bearer ${CREDS.CLAUDE_BEARER_TOKEN}` });
+    await rpc("/claude/mcp", call("ping", {}), env(), { authorization: `Bearer ${CREDS.CLAUDE_BEARER_TOKEN}` });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logLines()).toHaveLength(0);
   });
 });

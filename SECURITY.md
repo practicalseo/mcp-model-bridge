@@ -27,7 +27,8 @@ therefore simple: only the owner's own assistants can call the tools.
 | Origin policy | Requests carrying an `Origin` header (web pages) are refused unless allow-listed. No CORS headers are sent |
 | Request limit | Bodies over 64 KB are rejected before parsing |
 | No recursion | Requests to model providers go to a fixed URL and never carry tools |
-| No storage | The Worker keeps no prompt, answer or log line. Cloudflare's stored request logs are disabled in the configuration |
+| No storage | The Worker keeps no prompt or answer. Cloudflare's stored request logs are disabled in the configuration |
+| One log line | For each model call the Worker writes a single line to Cloudflare's live stream: tool name, `ok` or `failed`, and the provider's response time. It contains no prompt, answer, model name, token count, key or credential, and tests enforce that nothing else is ever logged |
 | Sanitized errors | Provider error text is reduced to a short message. A provider's 401 text is never passed on |
 
 ## Limitations you should know about

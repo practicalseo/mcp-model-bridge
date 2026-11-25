@@ -1,6 +1,7 @@
 // Worker entry point: routing, authentication, Origin policy and request limits.
 // Nothing here logs or echoes the request URL or headers, because they carry
-// the credentials.
+// the credentials. (The only log line in the Worker is the content-free
+// model-call report in tools/modelTool.ts.)
 import { constantTimeEqual, isUsableBearerToken, isUsableSecret, parseBearer } from "./auth";
 import { AUDIENCES, type Audience, type Env, MAX_BODY_BYTES } from "./config";
 import { handlerFor } from "./mcp";
