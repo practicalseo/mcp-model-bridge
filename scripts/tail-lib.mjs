@@ -39,9 +39,13 @@ export function extractObjects(text) {
 export const isRequestEvent = (e) => !!e && typeof e === "object" && "outcome" in e;
 
 /**
- * The upstream model calls a request made, as reported by the Worker itself.
- * This is the only evidence used: a request is never called a model call
- * because of how long it took, which endpoint it used, or anything else.
+ * The upstream model-call attempts a request made, as reported by the Worker
+ * itself. This is the only evidence used: a request is never called a model
+ * call because of how long it took, which endpoint it used, or anything else.
+ *
+ * A report means the Worker sent one request to a model provider and whether
+ * the provider answered successfully. It does not say what was billed; only
+ * the provider's usage records do.
  * Returns [{ tool, outcome, upstreamMs }], normally with zero or one entry.
  */
 export function modelCallsIn(event) {
@@ -79,7 +83,7 @@ export function describeEvent(event, redactPath = (p) => p) {
 /** The line printed for one request. */
 export function formatRow(row) {
   const base = `${row.time}  ${row.method.padEnd(4)} ${row.path.padEnd(28)} ${row.outcome.padEnd(9)} cpu ${row.cpu ?? "?"} ms   wall ${row.wall ?? "?"} ms`;
-  const calls = row.modelCalls.map((c) => `MODEL CALL ${c.tool} ${c.outcome}${c.upstreamMs === null ? "" : `, upstream ${c.upstreamMs} ms`}`);
+  const calls = row.modelCalls.map((c) => `MODEL CALL ATTEMPT ${c.tool} ${c.outcome}${c.upstreamMs === null ? "" : `, upstream ${c.upstreamMs} ms`}`);
   return calls.length ? `${base}   <- ${calls.join("; ")}` : base;
 }
 
@@ -93,18 +97,18 @@ export function summarize(rows) {
   if (cpu.length) lines.push(`CPU time: median ${cpu[Math.floor(cpu.length / 2)]} ms, max ${cpu[cpu.length - 1]} ms (free plan limit: 10 ms)`);
   const calls = rows.flatMap((r) => r.modelCalls.map((c) => ({ ...c, row: r })));
   if (calls.length) {
-    lines.push(`Model calls reported by the Worker: ${calls.length}`);
+    lines.push(`Upstream model-call attempts reported by the Worker: ${calls.length}`);
     for (const c of calls) lines.push(`  ${c.row.time}  ${c.tool} ${c.outcome}  cpu ${c.row.cpu ?? "?"} ms, wall ${c.row.wall ?? "?"} ms${c.upstreamMs === null ? "" : `, upstream ${c.upstreamMs} ms`}`);
   } else {
-    lines.push("Model calls reported by the Worker: none in the requests seen.");
+    lines.push("Upstream model-call attempts reported by the Worker: none in the requests seen.");
   }
   const unexplained = rows.filter((r) => !r.modelCalls.length && r.wall !== null && r.wall > SLOW_WALL_MS);
   if (unexplained.length) {
-    lines.push(
-      `${unexplained.length} request(s) waited more than ${SLOW_WALL_MS} ms without a model-call report. They are not counted as model calls.`,
-      "A Worker deployed before this version does not report its model calls; run `npm run deploy` to update it."
-    );
+    lines.push(`${unexplained.length} request(s) waited more than ${SLOW_WALL_MS} ms and no model-call report was observed for them. They are not counted as model calls, and this does not show whether one was made.`);
   }
-  lines.push("The live stream can miss requests, so a call that is not listed may still have happened. Your provider's usage page is the record of what was billed.");
+  lines.push(
+    "The live stream can be incomplete: it may miss requests or their reports, so an attempt that is not listed may still have happened.",
+    "An attempt is not a bill. Your provider's usage page is the record of what was charged."
+  );
   return lines;
 }

@@ -216,9 +216,11 @@ Model IDs change over time. If a call fails with "model not found", update the a
   per-request storage setting; retention follows your Anthropic account's policy.
 - **Cloudflare logs:** stored request logs are switched off in the configuration, because
   request URLs contain secrets. The Worker writes one line to Cloudflare's live stream for
-  each model call it makes: the tool name, whether it succeeded and how long the provider
-  took. Nothing else is in it, and it is not stored; `npm run watch` uses it to show you
-  which requests were billable.
+  each model call it attempts: the tool name, whether the provider answered successfully
+  and how long it took. Nothing else is in it, and it is not stored. `npm run watch` uses
+  it to show which requests reached a model provider. That is a record of attempts, not of
+  charges, and the stream can miss some: your provider's usage page is the authority on
+  what was billed.
 
 ## Maintenance
 
@@ -230,7 +232,7 @@ Model IDs change over time. If a call fails with "model not found", update the a
 | Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) |
 | Remove the bridge completely | `npx wrangler delete`, then delete the `.bridge` folder |
 | See CPU time per request | `npm run measure` |
-| Watch requests live and see which were model calls | `npm run watch` |
+| Watch requests live and see which attempted a model call | `npm run watch` |
 
 ## Development
 

@@ -14,9 +14,10 @@ with it. It separates what was verified from what is only suspected.
 
 | Measure | Result |
 | --- | --- |
-| Warm protocol requests | 0–6 ms CPU, typically 2 ms |
+| Warm protocol requests | 0–7 ms CPU, typically 2 ms |
 | Model calls (`ask_chatgpt`, `ask_claude`) | 3 ms and 6 ms CPU; the wait for the provider is not CPU time |
 | Highest CPU seen on any request | 45 ms |
+| Share of captured probe requests at or above 10 ms | 12 of 71 (17%) |
 | Requests cut off by Cloudflare (`exceededCpu`, Error 1102) | none |
 | Server errors (5xx) | none |
 
@@ -51,15 +52,49 @@ by the stream.
 
 ### 25 November: labelled probe (free requests)
 
-A probe sent labelled health, rejected, initialize, tools/list and ping requests in three
-phases: every type in rotation, pings after idle gaps of 15 to 90 seconds, and bursts of
-simultaneous pings. Summary of that run, as accepted in review:
+**These are reported measurements, not raw terminal output.** The figures below are taken
+from the investigation report written from that run and accepted in review. The probe's
+literal output was not kept, so nothing here is a transcript, and individual request lines
+cannot be checked against it.
 
-- Warm requests used 0–6 ms of CPU.
-- Occasional peaks reached 45 ms.
-- No request failed or was cut off.
+The probe sent labelled health, rejected, initialize, tools/list and ping requests in three
+phases: every type in rotation (A), three pings after each of four idle gaps (B), and two
+bursts of twelve simultaneous pings (C). No model API call was made.
 
-The probe's full output is not reproduced here.
+| | |
+| --- | --- |
+| Worker version | `971a1281-3556-4864-8985-8857cb458aae` |
+| Requests sent | 106 |
+| HTTP 200 | 96 |
+| HTTP 404 (expected: deliberately rejected requests) | 10 |
+| Events captured by the stream | 71 of 106 |
+| Outcome of captured events | 71 of 71 `ok` |
+| Captured requests at or above 10 ms CPU | 12 of 71 (17%) |
+
+| Situation | CPU | At or above 10 ms |
+| --- | --- | --- |
+| Health and rejected requests, warm | 0 ms | 0 |
+| Initialize, warm | median 2 ms | 0 |
+| tools/list, Claude endpoint | 6 ms (2 samples) | 0 |
+| tools/list, ChatGPT endpoint | median 3 ms | 0 |
+| Ping, bearer and path secret | median 2 ms, maximum 4 ms | 0 |
+| First initialize | 14 ms | 1 |
+| First ping after 15 s idle | 45 ms | 1 |
+| First ping after 30 s idle | 2 ms | 0 |
+| First ping after 60 s idle | 21 ms | 1 |
+| First ping after 90 s idle | 33 ms | 1 |
+| Second and third ping after each gap | 2–7 ms | 0 |
+| Burst 1, 12 simultaneous pings | 2–39 ms | 8 |
+| Burst 2, 12 simultaneous pings | 1–6 ms | 0 |
+
+Limits of this evidence:
+
+- Capture was partial: 71 of 106 requests. Phase A captured 35 of its 70; phases B and C
+  were captured in full.
+- It was one run from one location.
+- Sustained traffic to cold instances was not tested.
+- No model API call was made during the probe.
+- The run shows when peaks happened, not why. See Findings.
 
 ### Local profile (not Cloudflare)
 
@@ -95,20 +130,28 @@ From the Workers limits page (read 25 November 2026):
 
 - Warm requests are well inside the limit.
 - Model calls are cheap on CPU.
-- Some protocol requests exceed 10 ms, by up to 4.5 times in the highest case seen.
+- Some protocol requests exceed 10 ms: 12 of the 71 captured in the probe, by up to
+  4.5 times the limit in the highest case.
 - Cloudflare tolerated every overrun observed. No request failed.
+- Every peak in the probe was on a first request (the first initialize, or the first ping
+  after an idle gap) or in the first burst of simultaneous requests. The requests that
+  followed straight after were back at 1–7 ms.
 - Locally, the first protocol request on a new instance is several times dearer than later
   ones, because of schema building in the SDK.
 
 **Suspected, not confirmed**
 
-- That the peaks on Cloudflare are that same first-request cost on newly started instances.
-  The local pattern fits, but nothing measured on Cloudflare ties a peak to a new instance.
+- That the peaks on Cloudflare are cold starts: that same first-request cost on newly
+  started instances. The timing of the peaks and the local pattern both fit, but nothing
+  measured on Cloudflare shows that a peak landed on a new instance. The first ping after
+  the 30-second gap was not a peak, so idle time alone does not predict one.
 
 **Unknown**
 
 - How much overrun Cloudflare tolerates, and whether that could change.
-- How often new instances start under real use.
+- How often new instances start under real use, and what happens under sustained traffic
+  to cold instances.
+- What the 35 uncaptured phase A requests cost.
 
 ## Decision
 

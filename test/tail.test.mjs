@@ -25,7 +25,7 @@ describe("identifying model calls", () => {
   it("recognises a reported call however short it was", () => {
     const row = describeEvent(event({ wall: 40, logs: [report("ask_claude", "ok", 31)] }));
     expect(row.modelCalls).toEqual([{ tool: "ask_claude", outcome: "ok", upstreamMs: 31 }]);
-    expect(formatRow(row)).toContain("MODEL CALL ask_claude ok, upstream 31 ms");
+    expect(formatRow(row)).toContain("MODEL CALL ATTEMPT ask_claude ok, upstream 31 ms");
   });
 
   it("recognises a failed call", () => {
@@ -67,19 +67,38 @@ describe("summary", () => {
     const rows = [event({ cpu: 1 }), event({ cpu: 3, wall: 2400, logs: [report("ask_chatgpt")] })].map((e) => describeEvent(e));
     const text = summarize(rows).join("\n");
     expect(text).toContain("2 request(s) seen.");
-    expect(text).toContain("Model calls reported by the Worker: 1");
+    expect(text).toContain("Upstream model-call attempts reported by the Worker: 1");
     expect(text).toContain("ask_chatgpt ok  cpu 3 ms, wall 2400 ms, upstream 2395 ms");
-    expect(text).not.toContain("without a model-call report");
+    expect(text).not.toContain("no model-call report was observed");
   });
 
-  it("mentions slow requests without a report, and says they are not counted as model calls", () => {
+  it("says neutrally that no report was observed for a slow request", () => {
     const text = summarize([describeEvent(event({ wall: 2400 }))]).join("\n");
-    expect(text).toContain("Model calls reported by the Worker: none");
-    expect(text).toContain("1 request(s) waited more than 500 ms without a model-call report. They are not counted as model calls.");
+    expect(text).toContain("Upstream model-call attempts reported by the Worker: none");
+    expect(text).toContain("1 request(s) waited more than 500 ms and no model-call report was observed for them.");
+    expect(text).toContain("They are not counted as model calls, and this does not show whether one was made.");
   });
 
-  it("always says the stream can miss requests", () => {
-    expect(summarize([]).join("\n")).toContain("The live stream can miss requests");
+  it("draws no conclusion about the deployed version and never recommends a redeploy", () => {
+    const quiet = summarize([describeEvent(event({ wall: 2400 }))]).join("\n");
+    const mixed = summarize([describeEvent(event({ wall: 2400 })), describeEvent(event({ wall: 2400, logs: [report("ask_chatgpt")] }))]).join("\n");
+    for (const text of [quiet, mixed, summarize([]).join("\n")]) {
+      expect(text).not.toMatch(/deploy|older|before this version|update it/i);
+    }
+  });
+
+  it("always says the stream can be incomplete and that the provider's records decide billing", () => {
+    for (const rows of [[], [describeEvent(event({ wall: 2400, logs: [report("ask_chatgpt")] }))]]) {
+      const text = summarize(rows).join("\n");
+      expect(text).toContain("The live stream can be incomplete");
+      expect(text).toContain("An attempt is not a bill. Your provider's usage page is the record of what was charged.");
+    }
+  });
+
+  it("calls a report an attempt, not a billed call", () => {
+    const text = [formatRow(describeEvent(event({ logs: [report("ask_chatgpt", "failed", 90)] }))), ...summarize([describeEvent(event({ logs: [report("ask_chatgpt", "failed", 90)] }))])].join("\n");
+    expect(text).toContain("MODEL CALL ATTEMPT ask_chatgpt failed");
+    expect(text).not.toMatch(/billable|billed call/i);
   });
 });
 

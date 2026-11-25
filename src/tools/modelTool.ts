@@ -23,12 +23,14 @@ const fail = (text: string) => ({ content: [{ type: "text" as const, text }], is
 export const MODEL_CALL_MARKER = "model-call";
 
 /**
- * Reports that one upstream model call was made. This is the Worker's only log
- * line. It exists so the owner can tell billable calls apart from other requests
- * in the live stream, and it carries nothing else: no prompt, no answer, no
- * model name, no token counts, no key and no credential. Stored request logs
- * are switched off in wrangler.jsonc, so the line is seen only by someone
- * watching the live stream at that moment.
+ * Reports that one upstream model call was attempted, and whether the provider
+ * answered successfully. This is the Worker's only log line. It exists so the
+ * owner can tell requests that reached a model provider apart from the rest in
+ * the live stream. It is a record of an attempt, not of a charge: the
+ * provider's usage records decide what was billed. It carries nothing else: no
+ * prompt, no answer, no model name, no token counts, no key and no credential.
+ * Stored request logs are switched off in wrangler.jsonc, so the line is seen
+ * only by someone watching the live stream at that moment.
  */
 function reportModelCall(tool: string, ok: boolean, upstreamMs: number): void {
   console.log(JSON.stringify({ bridge: MODEL_CALL_MARKER, tool, outcome: ok ? "ok" : "failed", upstream_ms: upstreamMs }));
