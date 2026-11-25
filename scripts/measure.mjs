@@ -5,6 +5,7 @@
 // appeared anywhere in the stream. Credentials are never printed.
 import { spawn } from "node:child_process";
 import { ROOT, killTree, loadTarget, newCredential } from "./lib.mjs";
+import { extractObjects } from "./tail-lib.mjs";
 
 const ROUNDS = 15;
 const { base, creds } = loadTarget(true);
@@ -45,32 +46,7 @@ for (let i = 0; i < ROUNDS; i++) {
 await sleep(8000);
 killTree(tail);
 
-// Parse the stream. wrangler prints each event as a JSON object that may span
-// several lines, so pull out every balanced top-level {...} block.
-function extractObjects(text) {
-  const found = [];
-  let depth = 0, start = -1, inString = false, escaped = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inString) {
-      if (escaped) escaped = false;
-      else if (ch === "\\") escaped = true;
-      else if (ch === '"') inString = false;
-      continue;
-    }
-    if (ch === '"' && depth > 0) inString = true;
-    else if (ch === "{") { if (depth === 0) start = i; depth++; }
-    else if (ch === "}" && depth > 0) {
-      depth--;
-      if (depth === 0 && start >= 0) {
-        try { found.push(JSON.parse(text.slice(start, i + 1))); } catch { /* not JSON */ }
-        start = -1;
-      }
-    }
-  }
-  return found;
-}
-const events = extractObjects(raw).filter((e) => e && typeof e === "object" && ("outcome" in e || "event" in e));
+const events = extractObjects(raw).found.filter((e) => e && typeof e === "object" && ("outcome" in e || "event" in e));
 const pct = (values, p) => {
   if (!values.length) return null;
   const sorted = [...values].sort((a, b) => a - b);

@@ -46,7 +46,9 @@ if (anyKey) console.log("\nCloudflare takes up to a minute to roll a new key out
 
 console.log("\nRunning the connection check (free: it never calls a model)...\n");
 const check = run("node scripts/check.mjs --deployed");
+// Passing lines are left out to keep this short; failures, skips and the totals are shown.
 console.log(check.output.split(/\r?\n/).filter((l) => !l.startsWith("PASS")).join("\n").trim());
+if (check.status !== 0) console.log("\nRun `npm run check` to see every line.");
 
 console.log(`
 Setup finished. Connect your assistants:

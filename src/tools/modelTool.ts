@@ -19,6 +19,23 @@ import type { AskRequest, AskResult } from "../sanitize";
 
 const fail = (text: string) => ({ content: [{ type: "text" as const, text }], isError: true });
 
+/** The marker `npm run watch` looks for in Cloudflare's live log stream. */
+export const MODEL_CALL_MARKER = "model-call";
+
+/**
+ * Reports that one upstream model call was attempted, and whether the provider
+ * answered successfully. This is the Worker's only log line. It exists so the
+ * owner can tell requests that reached a model provider apart from the rest in
+ * the live stream. It is a record of an attempt, not of a charge: the
+ * provider's usage records decide what was billed. It carries nothing else: no
+ * prompt, no answer, no model name, no token counts, no key and no credential.
+ * Stored request logs are switched off in wrangler.jsonc, so the line is seen
+ * only by someone watching the live stream at that moment.
+ */
+function reportModelCall(tool: string, ok: boolean, upstreamMs: number): void {
+  console.log(JSON.stringify({ bridge: MODEL_CALL_MARKER, tool, outcome: ok ? "ok" : "failed", upstream_ms: upstreamMs }));
+}
+
 export interface ModelToolSpec {
   name: string;
   title: string;
@@ -96,6 +113,7 @@ export function registerModelTool(server: McpServer, env: Env, audience: Audienc
       const started = Date.now();
       const result = await spec.call(env, { model: chosen, prompt, system, maxOutputTokens });
       const elapsed = Date.now() - started;
+      reportModelCall(spec.name, result.ok, elapsed);
       if (!result.ok) return fail(result.message);
 
       const usage =

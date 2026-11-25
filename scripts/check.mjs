@@ -16,9 +16,10 @@ const JSON_HEADERS = { "content-type": "application/json", accept: "application/
 const BEARER = { authorization: `Bearer ${token}` };
 const V = { "mcp-protocol-version": "2025-06-18" };
 
-let failed = 0;
+let passed = 0, failed = 0, skipped = 0;
 function report(name, ok, detail = "") {
-  if (!ok) failed++;
+  if (ok) passed++;
+  else failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${redact(detail, ...all)})` : ""}`);
 }
 
@@ -155,11 +156,13 @@ try {
     const b = await post(`${base}/chatgpt/mcp/${creds.CHATGPT_PATH_SECRET}`, rpcCall("ask_claude"), V);
     report("ask_claude without an API key reports \"not configured\" (no outbound call)", await notConfigured(b));
   } else {
+    skipped++;
     console.log("SKIP  ask_chatgpt and ask_claude invocation (they would be billable calls)");
   }
 } catch (err) {
   report("unexpected error", false, err?.message ?? String(err));
 }
 
-console.log(failed ? `\n${failed} check(s) failed.` : "\nAll checks passed.");
+console.log(`\nResult: ${passed} passed, ${failed} failed, ${skipped} skipped.`);
+console.log(failed ? `${failed} check(s) failed.` : "All checks passed.");
 process.exit(failed ? 1 : 0);

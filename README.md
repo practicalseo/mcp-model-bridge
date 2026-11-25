@@ -75,8 +75,21 @@ You never edit a source file, and no credential or authenticated URL is printed.
 | OpenAI | https://platform.openai.com/api-keys | `ask_chatgpt` for Claude |
 | Anthropic | https://console.anthropic.com/settings/keys | `ask_claude` for ChatGPT |
 
-Create a key just for the bridge, and set a spend limit on it. Add or replace a key later
-with `npm run set-key -- openai` or `npm run set-key -- anthropic`.
+**Create a new key for the bridge; do not look for an old one.** OpenAI and Anthropic show
+a key's value only once, at the moment you create it. A key you made earlier can still be
+listed on those pages, but its value cannot be read back, so unless you saved it somewhere
+you cannot reuse it. Creating a key is free.
+
+1. Open the provider's page from the table and create a key. Name it after the bridge so
+   you can find it later, and set a spend limit on it.
+2. Copy the value while it is on screen.
+3. Paste it at the hidden prompt in `npm run setup` (or `npm run set-key -- openai` /
+   `npm run set-key -- anthropic`). Nothing appears while you paste.
+
+Do this one provider at a time, so the key never needs to be saved anywhere in between.
+A dedicated key also means you can revoke it later without affecting anything else. The
+bridge cannot show you a key either: once set, it is stored as a Cloudflare secret and can
+only be replaced.
 
 ## Connect your assistants
 
@@ -190,14 +203,24 @@ Model IDs change over time. If a call fails with "model not found", update the a
 - **Secrets in URLs:** ChatGPT and claude.ai can only authenticate with a secret in the URL.
   Both show that URL in their settings. Treat the URL like a password. See
   [SECURITY.md](SECURITY.md).
-- **Free-plan CPU limit:** Cloudflare's free plan allows 10 ms of CPU per request. Typical
-  requests use about 2 ms; occasional peaks above 10 ms have been seen without failures.
+- **Free-plan CPU limit:** the bridge has been tested successfully on Cloudflare's free
+  plan, which allows 10 ms of CPU per request. Warm requests typically used 0–6 ms.
+  Occasional peaks of up to 45 ms were observed, and none of them failed. Cold starts are
+  the suspected cause; that has not been confirmed. Cloudflare tolerates occasional
+  overruns but does not say how many, so watch for the outcome `exceededCpu` or Error 1102
+  ("Worker exceeded resource limits") in the Worker's Metrics page or in `npm run watch`.
+  The measurements are in [docs/performance-baseline.md](docs/performance-baseline.md).
 - **Answers are not filtered.** The bridge removes API keys from error messages, but a
   model's answer is passed on as it is.
 - **Retention:** OpenAI requests are sent with `store: false`. Anthropic's API has no
   per-request storage setting; retention follows your Anthropic account's policy.
 - **Cloudflare logs:** stored request logs are switched off in the configuration, because
-  request URLs contain secrets.
+  request URLs contain secrets. The Worker writes one line to Cloudflare's live stream for
+  each model call it attempts: the tool name, whether the provider answered successfully
+  and how long it took. Nothing else is in it, and it is not stored. `npm run watch` uses
+  it to show which requests reached a model provider. That is a record of attempts, not of
+  charges, and the stream can miss some: your provider's usage page is the authority on
+  what was billed.
 
 ## Maintenance
 
@@ -208,7 +231,8 @@ Model IDs change over time. If a call fails with "model not found", update the a
 | Replace an API key | `npm run set-key -- openai` (or `anthropic`) |
 | Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) |
 | Remove the bridge completely | `npx wrangler delete`, then delete the `.bridge` folder |
-| See CPU time per request | `npm run measure` or `npm run watch` |
+| See CPU time per request | `npm run measure` |
+| Watch requests live and see which attempted a model call | `npm run watch` |
 
 ## Development
 

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- `npm run watch` marks a request as a model-call attempt only when the Worker reported
+  one, and shows it on the request's own line. It no longer guesses from how long a request
+  took. For this the Worker now writes one content-free line per attempted model call to
+  Cloudflare's live stream (tool name, ok or failed, provider response time). An attempt is
+  not a bill: the provider's usage page remains the record of what was charged.
+- The connection check ends with totals (passed, failed, skipped), and setup shows them.
+- README: explains that provider API keys cannot be read back, so a new dedicated key is
+  usually needed.
+- README states what was observed on the free plan's CPU limit and what to watch for;
+  `docs/performance-baseline.md` records the measurements for this release candidate.
+
 - Setup now asks before replacing an existing Worker of the same name that this folder did
   not create.
 - Each deploy records which Cloudflare account and Worker it went to. `setup`, `deploy`,
