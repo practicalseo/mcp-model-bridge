@@ -9,6 +9,8 @@
 - The connection check ends with totals (passed, failed, skipped), and setup shows them.
 - README: explains that provider API keys cannot be read back, so a new dedicated key is
   usually needed.
+- README states what was observed on the free plan's CPU limit and what to watch for;
+  `docs/performance-baseline.md` records the measurements for this release candidate.
 
 - Setup now asks before replacing an existing Worker of the same name that this folder did
   not create.

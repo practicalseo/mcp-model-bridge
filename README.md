@@ -203,8 +203,13 @@ Model IDs change over time. If a call fails with "model not found", update the a
 - **Secrets in URLs:** ChatGPT and claude.ai can only authenticate with a secret in the URL.
   Both show that URL in their settings. Treat the URL like a password. See
   [SECURITY.md](SECURITY.md).
-- **Free-plan CPU limit:** Cloudflare's free plan allows 10 ms of CPU per request. Typical
-  requests use about 2 ms; occasional peaks above 10 ms have been seen without failures.
+- **Free-plan CPU limit:** the bridge has been tested successfully on Cloudflare's free
+  plan, which allows 10 ms of CPU per request. Warm requests typically used 0–6 ms.
+  Occasional peaks of up to 45 ms were observed, and none of them failed. Cold starts are
+  the suspected cause; that has not been confirmed. Cloudflare tolerates occasional
+  overruns but does not say how many, so watch for the outcome `exceededCpu` or Error 1102
+  ("Worker exceeded resource limits") in the Worker's Metrics page or in `npm run watch`.
+  The measurements are in [docs/performance-baseline.md](docs/performance-baseline.md).
 - **Answers are not filtered.** The bridge removes API keys from error messages, but a
   model's answer is passed on as it is.
 - **Retention:** OpenAI requests are sent with `store: false`. Anthropic's API has no
