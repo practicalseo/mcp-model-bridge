@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `setup` no longer stalls before deploying when its answers come from a pipe or a script
+  instead of a terminal. On Windows, the `wrangler deploy` it started could wait until setup
+  itself was stopped, leaving the folder with new credentials but no deployment record. The
+  deploy now shares the keyboard only in a terminal, and gets no input otherwise.
 - `npm run watch` marks a request as a model-call attempt only when the Worker reported
   one, and shows it on the request's own line. It no longer guesses from how long a request
   took. For this the Worker now writes one content-free line per attempted model call to
