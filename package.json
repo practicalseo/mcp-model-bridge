@@ -1,6 +1,6 @@
 {
   "name": "mcp-model-bridge",
-  "version": "0.9.0-rc.2",
+  "version": "0.9.0",
   "private": true,
   "description": "A self-hosted MCP bridge on Cloudflare Workers: Claude clients get ask_chatgpt, ChatGPT gets ask_claude.",
   "license": "Apache-2.0",
@@ -28,7 +28,7 @@
     "verify-package": "node scripts/verify-package.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.4.0",
