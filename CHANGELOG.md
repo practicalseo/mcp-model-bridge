@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- README: onboarding and maintenance guidance. Adds the workers.dev subdomain step and other
+  prerequisites, interactive versus scripted setup, a troubleshooting section (including
+  `wrangler login --device` for Windows and other setups where the browser login cannot
+  finish), credential rotation and recovery, complete removal with provider key revocation,
+  and clearer notes on spend limits, the approximate rate limit, the live stream's gaps and
+  the difference between model-call attempts and billed usage.
 - `setup` no longer stalls before deploying when its answers come from a pipe or a script
   instead of a terminal. On Windows, the `wrangler deploy` it started could wait until setup
   itself was stopped, leaving the folder with new credentials but no deployment record. The

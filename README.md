@@ -21,8 +21,17 @@ The bridge is free to run on Cloudflare's free Workers plan, but **every `ask_ch
 separate from a ChatGPT or Claude subscription.
 
 The bridge limits each call and slows runaway use, but it has **no overall spending cap**.
-Before connecting an assistant, set a spend limit on each API key with your provider. That
-limit is your real protection.
+Before connecting an assistant, limit spending with each provider. That is your real
+protection. Check which kind of limit you are setting:
+
+- **OpenAI:** a *spend alert* only sends an email and calls keep working. A *hard* spend
+  limit (for the organization or a project, with **Enforce a hard limit** switched on)
+  makes further calls fail once it is reached.
+- **Anthropic:** set a monthly spend limit for the organization, or for a workspace made for
+  the bridge, in the Console's limits settings.
+- With either provider, a small prepaid credit balance is the simplest cap you can rely on.
+
+Limits are not applied instantly: usage can go slightly past a limit before calls stop.
 
 ## What it does and does not do
 
@@ -33,12 +42,22 @@ limit is your real protection.
 | Keep the two directions separate, with separate credentials | Remember anything between calls |
 | Run without any server of your own | Cap your total spending |
 
-## Requirements
+## Before you start
 
-- A Cloudflare account (the free plan is enough).
-- [Node.js](https://nodejs.org) 20 or newer.
-- An OpenAI API key, an Anthropic API key, or both. Each key switches on one direction.
-- To connect ChatGPT or claude.ai: a plan that allows custom MCP servers or connectors.
+You need:
+
+- **A copy of this project** on your computer: clone it with git, or download it as a ZIP
+  and unpack it. All commands below run in that folder.
+- **[Node.js](https://nodejs.org) 20 or newer.** Check with `node --version`.
+- **A Cloudflare account** (the free plan is enough) **with a workers.dev subdomain.** A new
+  account does not have one yet. Open the Cloudflare dashboard, go to **Workers & Pages**
+  and follow the prompt to choose a subdomain. It applies to your whole account, appears in
+  every connector URL (`https://mcp-model-bridge.<your-subdomain>.workers.dev/...`) and is
+  public, so do not use anything private in it. A new subdomain can take a few minutes to
+  start working.
+- **An OpenAI API key, an Anthropic API key, or both.** Each key switches on one direction.
+  See [Where to get API keys](#where-to-get-api-keys).
+- **To connect ChatGPT or claude.ai:** a plan that allows custom MCP servers or connectors.
 
 ## Quick start
 
@@ -67,6 +86,25 @@ There is no one-click installer: setup takes a few commands in a terminal.
 6. Runs a free connection check.
 
 You never edit a source file, and no credential or authenticated URL is printed.
+
+### Interactive and scripted setup
+
+Run `npm run setup` in a terminal and answer its questions. That is the recommended way.
+
+It can also run without questions, for example from a script:
+
+| Option | Effect |
+| --- | --- |
+| `--yes` | Accepts the cost warning. It still stops, instead of guessing, if your login reaches several Cloudflare accounts or if a Worker of the same name already exists. |
+| `--replace` | Starts a new installation in the current account, with new credentials. It still asks before replacing an existing Worker. |
+| `--yes --replace` | Replaces an existing Worker of the same name without asking. Use with care. |
+
+Pass options after `--`, for example `npm run setup -- --yes`.
+
+When setup's input does not come from a terminal, Wrangler cannot ask its own questions
+either. A question it would normally ask, such as which workers.dev subdomain to register,
+then makes the deploy stop with Wrangler's message. Register the subdomain first (see
+[Before you start](#before-you-start)) and run setup again.
 
 ### Where to get API keys
 
@@ -141,6 +179,48 @@ npm run live-test -- openai --one-paid-call
 npm run live-test -- anthropic --one-paid-call
 ```
 
+## Troubleshooting
+
+**`npx wrangler login` opens the browser but never finishes.** Wrangler waits for the browser
+to report back to your own computer on port 8976. A firewall, VPN or a browser on another
+machine can block that. Use the login flow that needs no local callback:
+
+```
+npx wrangler login --device
+```
+
+It shows a code to enter on a Cloudflare page. Check the result with `npx wrangler whoami`.
+
+**Logged in to the wrong Cloudflare account.** Run `npx wrangler logout`, then
+`npx wrangler login` again, and check with `npx wrangler whoami`.
+
+**Your login reaches more than one account.** Interactive setup asks which one to use.
+Scripted setup (`--yes`) stops instead; set the `CLOUDFLARE_ACCOUNT_ID` environment variable
+to the account you want, or run setup without `--yes`.
+
+**PowerShell refuses to run `npm`.** Use Command Prompt, or type `npm.cmd` instead of `npm`.
+
+**"You need to register a workers.dev subdomain".** Your account has no subdomain yet. See
+[Before you start](#before-you-start), then run setup again.
+
+**"The endpoints did not settle within two minutes".** Cloudflare can take a little longer
+to roll out a new Worker or new credentials, especially on a new subdomain. Wait a minute and
+run `npm run check`.
+
+**Setup was interrupted.** Run `npm run setup` again. It reuses credentials it had already
+made. If it finds the Worker it had started deploying, it asks before replacing it; answer
+yes to finish the installation.
+
+**`setup`, `deploy`, `rotate` or `set-key` stops with "Nothing was changed".** The folder's
+saved deployment does not match your current login or configuration, so the command refuses
+to touch a Worker it cannot prove it created. The message says why. Usually the fix is to log
+back in to the account you set up with. To start a separate installation in the current
+account instead, run `npm run setup -- --replace`; the old saved state is kept aside in the
+`.bridge` folder.
+
+**A model tool says "not configured".** No API key is set for that direction. Run
+`npm run set-key -- openai` (or `anthropic`) and wait a minute.
+
 ## How it works
 
 ```
@@ -194,8 +274,11 @@ Model IDs change over time. If a call fails with "model not found", update the a
 ## Limits and known limitations
 
 - **No spending cap.** See the cost warning.
-- **Rate limit:** about 5 model calls a minute for each assistant. Cloudflare counts this per
-  location and approximately, so it is a brake, not a guarantee. The counters belong to
+- **Rate limit:** about 5 model calls a minute for each assistant, counted separately for the
+  Claude-facing and ChatGPT-facing endpoints. Cloudflare counts this per location and
+  approximately, so in a quick burst a few more calls can get through before refusals start.
+  A refused call says "Rate limit reached" and "No model call was made"; the allowance comes
+  back after about a minute. It is a brake, not a guarantee. The counters belong to
   rate-limit namespaces `73041801` and `73041802`. Cloudflare shares a namespace across
   your whole account, so another Worker of yours using the same numbers would share the
   limit; the numbers are deliberately unusual to make that unlikely. Change the
@@ -218,9 +301,15 @@ Model IDs change over time. If a call fails with "model not found", update the a
   request URLs contain secrets. The Worker writes one line to Cloudflare's live stream for
   each model call it attempts: the tool name, whether the provider answered successfully
   and how long it took. Nothing else is in it, and it is not stored. `npm run watch` uses
-  it to show which requests reached a model provider. That is a record of attempts, not of
-  charges, and the stream can miss some: your provider's usage page is the authority on
-  what was billed.
+  it to show which requests reached a model provider.
+- **The live stream is incomplete.** `npm run watch` and `npm run measure` read Cloudflare's
+  live stream, which is best-effort: it can miss requests and their model-call lines,
+  especially in quick bursts or in the first seconds after it starts. A missing line does not
+  prove that no call was made.
+- **Attempts are not bills.** A model-call line means the bridge sent a request to the
+  provider. The provider may still refuse it (for example an invalid key, which is not
+  charged), and the line does not show tokens or cost. Your provider's usage page is the
+  record of what was billed, and it may be delayed and rounded to the cent.
 
 ## Maintenance
 
@@ -230,9 +319,48 @@ Model IDs change over time. If a call fails with "model not found", update the a
 | Replace all bridge credentials | `npm run rotate`, then reconnect each assistant |
 | Replace an API key | `npm run set-key -- openai` (or `anthropic`) |
 | Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) |
-| Remove the bridge completely | `npx wrangler delete`, then delete the `.bridge` folder |
+| Remove the bridge completely | See [Remove the bridge](#remove-the-bridge) |
 | See CPU time per request | `npm run measure` |
 | Watch requests live and see which attempted a model call | `npm run watch` |
+
+The `.bridge` folder holds the bridge credentials and the record of where this folder
+deployed. Keep it private, and keep it: without it, this folder cannot manage the Worker.
+
+### Rotate credentials
+
+Rotate if a connector URL or token may have leaked, or on a schedule:
+
+```
+npm run rotate
+```
+
+The old credentials stop working, usually within a minute. Then connect each assistant
+again: `npm run connect -- claude-code`, and replace the connector in claude.ai and the
+custom MCP server in ChatGPT with the new URLs from `npm run connect -- claude-ai` and
+`npm run connect -- chatgpt`. Rotation does not touch your provider API keys.
+
+### Recover
+
+- **Lost the `.bridge` folder, or moved to a new computer without it:** this folder can no
+  longer prove it owns the Worker. Run `npm run setup`; it finds the existing Worker and asks
+  before replacing it. Answering yes installs it afresh with new credentials, so reconnect
+  each assistant afterwards. Provider API keys already set on the Worker stay in place.
+- **An API key may have leaked:** revoke it with the provider (see below), create a new one
+  and set it with `npm run set-key`.
+
+### Remove the bridge
+
+1. **Disconnect the assistants:**
+   - Claude Code: `npm run connect -- claude-code --remove`
+   - claude.ai: remove the connector in its connector settings.
+   - ChatGPT: remove the custom MCP server in its settings.
+2. **Delete the Worker**, with its credentials and API keys: `npx wrangler delete`
+3. **Revoke the provider API keys** you made for the bridge, on the OpenAI and Anthropic key
+   pages listed in [Where to get API keys](#where-to-get-api-keys). Deleting the Worker
+   removes its copy of a key, but the key itself stays valid until you revoke it.
+4. **Delete the `.bridge` folder**, or the whole project folder.
+
+Your workers.dev subdomain stays on your Cloudflare account; it costs nothing.
 
 ## Development
 
