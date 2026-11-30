@@ -93,10 +93,19 @@ export function run(command, input) {
   return { status: result.status ?? 1, output: `${result.stdout ?? ""}${result.stderr ?? ""}` };
 }
 
+/**
+ * What a command run by runLive reads as its input. In a terminal it shares the keyboard,
+ * so a tool such as Wrangler can still ask a question. When this script's input is not a
+ * terminal (a pipe, a file or an automated run), the command gets no input at all: on
+ * Windows, a command that inherits a pipe this script has already read from can wait
+ * until that pipe closes, so a scripted `setup` could stall before deploying.
+ */
+export const liveInput = (stdin = process.stdin) => (stdin.isTTY ? "inherit" : "ignore");
+
 /** Runs a shell command, showing its output live while also capturing it. */
 export function runLive(command) {
   return new Promise((resolve) => {
-    const child = spawn(command, { shell: true, cwd: ROOT, stdio: ["inherit", "pipe", "pipe"] });
+    const child = spawn(command, { shell: true, cwd: ROOT, stdio: [liveInput(), "pipe", "pipe"] });
     let output = "";
     child.stdout.on("data", (d) => { output += d; process.stdout.write(d); });
     child.stderr.on("data", (d) => { output += d; process.stderr.write(d); });
