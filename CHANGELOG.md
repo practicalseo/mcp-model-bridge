@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-11-30)
+
+First public release.
+
+- Requires Node.js 22 or newer (was 20). CI tests Node 22 and 24 on Ubuntu and Windows.
 
 - README: onboarding and maintenance guidance. Adds the workers.dev subdomain step and other
   prerequisites, interactive versus scripted setup, a troubleshooting section (including

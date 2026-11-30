@@ -51,7 +51,7 @@ You need:
 
 - **A copy of this project** on your computer: clone it with git, or download it as a ZIP
   and unpack it. All commands below run in that folder.
-- **[Node.js](https://nodejs.org) 20 or newer.** Check with `node --version`.
+- **[Node.js](https://nodejs.org) 22 or newer.** Check with `node --version`.
 - **A Cloudflare account** (the free plan is enough) **with a workers.dev subdomain.** A new
   account does not have one yet. Open the Cloudflare dashboard, go to **Workers & Pages**
   and follow the prompt to choose a subdomain. It applies to your whole account, appears in

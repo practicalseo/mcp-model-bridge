@@ -7,7 +7,7 @@ import { registerAskClaude } from "./tools/askClaude";
 import { registerPing } from "./tools/ping";
 
 export { MAX_BODY_BYTES };
-export const SERVER_INFO = { name: "mcp-model-bridge", version: "0.9.0-rc.2" } as const;
+export const SERVER_INFO = { name: "mcp-model-bridge", version: "0.9.0" } as const;
 
 /** Builds the server for one audience. This is where each audience's tool set is decided. */
 export function createServer(audience: Audience, env: Env): McpServer {
