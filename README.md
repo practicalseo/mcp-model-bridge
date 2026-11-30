@@ -29,9 +29,12 @@ protection. Check which kind of limit you are setting:
   makes further calls fail once it is reached.
 - **Anthropic:** set a monthly spend limit for the organization, or for a workspace made for
   the bridge, in the Console's limits settings.
-- With either provider, a small prepaid credit balance is the simplest cap you can rely on.
+- With either provider, keeping only a small prepaid credit balance also limits how much can
+  be spent.
 
-Limits are not applied instantly: usage can go slightly past a limit before calls stop.
+None of these is a guaranteed cap. Providers count usage after each request, so requests
+already in progress, or several at once, can take spending a little past a limit or a
+balance before calls stop.
 
 ## What it does and does not do
 
@@ -318,10 +321,16 @@ Model IDs change over time. If a call fails with "model not found", update the a
 | Deploy an update or a configuration change | `npm run deploy` |
 | Replace all bridge credentials | `npm run rotate`, then reconnect each assistant |
 | Replace an API key | `npm run set-key -- openai` (or `anthropic`) |
-| Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) |
+| Switch one direction off | `npx wrangler secret delete OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`); see the note below first |
 | Remove the bridge completely | See [Remove the bridge](#remove-the-bridge) |
 | See CPU time per request | `npm run measure` |
 | Watch requests live and see which attempted a model call | `npm run watch` |
+
+**Check before running `npx wrangler` commands directly.** `npx wrangler secret delete` and
+`npx wrangler delete` act on whichever Cloudflare account you are logged in to and on the
+Worker named in this folder's `wrangler.jsonc`. They do not go through the bridge's ownership
+checks. Before using them, run `npx wrangler whoami` to confirm the account, and make sure
+you are in this bridge's project folder.
 
 The `.bridge` folder holds the bridge credentials and the record of where this folder
 deployed. Keep it private, and keep it: without it, this folder cannot manage the Worker.
@@ -354,7 +363,9 @@ custom MCP server in ChatGPT with the new URLs from `npm run connect -- claude-a
    - Claude Code: `npm run connect -- claude-code --remove`
    - claude.ai: remove the connector in its connector settings.
    - ChatGPT: remove the custom MCP server in its settings.
-2. **Delete the Worker**, with its credentials and API keys: `npx wrangler delete`
+2. **Delete the Worker**, with its credentials and API keys. First confirm the account with
+   `npx wrangler whoami`, and check that you are in this bridge's project folder (see the
+   note under [Maintenance](#maintenance)). Then run `npx wrangler delete`.
 3. **Revoke the provider API keys** you made for the bridge, on the OpenAI and Anthropic key
    pages listed in [Where to get API keys](#where-to-get-api-keys). Deleting the Worker
    removes its copy of a key, but the key itself stays valid until you revoke it.
